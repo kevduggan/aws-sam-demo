@@ -10,19 +10,34 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.amazonaws.xray.AWSXRay;
 import com.amazonaws.xray.handlers.TracingHandler;
 
+import java.util.Map;
 import java.util.UUID;
 
 public class GetTicketHandler implements RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {
 
-    final DynamoDB dynamoDb = new DynamoDB(AmazonDynamoDBClientBuilder
-            .standard()
-            .withRegion("eu-west-1")
-            .withRequestHandlers(new TracingHandler(AWSXRay.getGlobalRecorder()))
-            .build());
+    private final DynamoDB dynamoDb;
+
+    public GetTicketHandler() {
+        this(new DynamoDB(AmazonDynamoDBClientBuilder
+                .standard()
+                .withRegion("eu-west-1")
+                .withRequestHandlers(new TracingHandler(AWSXRay.getGlobalRecorder()))
+                .build()));
+    }
+
+    GetTicketHandler(DynamoDB dynamoDb) {
+        this.dynamoDb = dynamoDb;
+    }
 
     @Override
     public APIGatewayProxyResponseEvent handleRequest(APIGatewayProxyRequestEvent requestEvent, Context context) {
-        String game = requestEvent.getQueryStringParameters().get("game");
+        Map<String, String> queryStringParameters = requestEvent.getQueryStringParameters();
+        String game = queryStringParameters == null ? null : queryStringParameters.get("game");
+        if (game == null || game.isEmpty()) {
+            return new APIGatewayProxyResponseEvent()
+                    .withStatusCode(400)
+                    .withBody("Missing required query string parameter: game");
+        }
         String ticketId = UUID.randomUUID().toString();
         Double ticketValue = Math.random();
         Item ticket = new Item()
